@@ -7,6 +7,8 @@ import ImageLinkForm from './components/ImageLinkForm/ImageLinkForm';
 import FaceDetection from './components/FaceDetection/FaceDetection';
 import SignIn from './components/SignIn/SignIn';
 import Register from './components/Register/Register';
+import { API_URL } from './config';
+import { detectFaceInImage } from './utils/faceDetection';
 import './App.css';
 
 const particlesOptions = {
@@ -154,56 +156,46 @@ class App extends Component {
     })
   }
 
-  calculateFaceLocation = (faceData) => {
-    const face = faceData.outputs[0].data.regions[0].region_info.bounding_box;
-    const image = document.getElementById('inputImage');
-    const width = Number(image.width);
-    const height = Number(image.height);
-    return {
-      leftCol: face.left_col * width,
-      topRow: face.top_row * height,
-      rightCol: width - (face.right_col * width),
-      bottomRow: height - (face.bottom_row * height) 
-    }
-  }
-
   displayFaceBox = (box) => {
-    this.setState({box: box})
-    console.log(this.state.box)
+    this.setState({ box });
   }
 
   onInputChange = (event) => {
     this.setState({input: event.target.value})
   }
 
-  onButtonClick = () => {
-    this.setState({imageUrl: this.state.input});
-     fetch('https://shrouded-spire-51957.herokuapp.com/imageurl',{
-      method: 'post',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        input: this.state.input
-        })
-      })
-      .then(response => response.json())
-      .then(response => {
-      if(response) {
-        fetch('https://shrouded-spire-51957.herokuapp.com/image',{
-        method: 'put',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          id: this.state.user.id,
-          })
-        })
-        .then(response => response.json())
-        .then(count => {
-          this.setState(Object.assign(this.state.user, {entries: count}))
-        })
-        .catch(console.log )
+  onButtonClick = async () => {
+    const imageUrl = this.state.input.trim();
+    if (!imageUrl) {
+      return;
+    }
+
+    this.setState({ imageUrl, box: {} });
+
+    try {
+      const box = await detectFaceInImage(imageUrl);
+      if (!box) {
+        alert('No face detected in this image.');
+        return;
       }
-      this.displayFaceBox(this.calculateFaceLocation(response))
-    })
-    .catch(error => console.log(error) ); 
+
+      this.displayFaceBox(box);
+
+      fetch(`${API_URL}/image`, {
+        method: 'put',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: this.state.user.id }),
+      })
+        .then((response) => response.json())
+        .then((count) => {
+          this.setState((prevState) => ({
+            user: { ...prevState.user, entries: count },
+          }));
+        })
+        .catch(console.log);
+    } catch (error) {
+      alert(error.message || 'Unable to detect face');
+    }
   }
 
   onRouteChange = (route) => {

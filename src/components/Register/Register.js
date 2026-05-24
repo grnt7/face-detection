@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
+import { API_URL } from '../../config';
 import '../SignIn/SignIn.css';
 
 class Register extends React.Component {
@@ -26,7 +27,7 @@ class Register extends React.Component {
 	}
 
 	onSubmitRegister = () => {
-		fetch('https://shrouded-spire-51957.herokuapp.com/register', {
+		fetch(`${API_URL}/register`, {
 			method: 'post',
 			headers: {'Content-Type': 'application/json'},
 			body: JSON.stringify({
@@ -35,17 +36,17 @@ class Register extends React.Component {
 				password: this.state.password,
 			})
 		})
-		.then(response => response.json())
-		.then(user => {
+		.then(async (response) => {
+			const user = await response.json();
 			if (user.id) {
-				alert('Registered Successfully!')
+				alert('Registered Successfully!');
 				this.props.loadUser(user);
-				this.props.onRouteChange('signedin');	
+				this.props.onRouteChange('signedin');
 			} else {
-				alert(user);
+				alert(typeof user === 'string' ? user : 'Unable to register');
 			}
 		})
-		
+		.catch(() => alert('Unable to reach the server. Make sure the API is running on port 3001.'));
 	}
 
 	handlePress = (event) => {
